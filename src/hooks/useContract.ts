@@ -1,43 +1,86 @@
-import { useMemo } from "react"
-import { Abi, Address, WalletClient } from "viem"
-import { useChainId, useWalletClient } from "wagmi"
-import { getContract } from "../utils/contractHelper"
+
+import { useCallback, useMemo } from "react"
+import { useReadContract, useWriteContract } from "wagmi"
 import { StakeContractAddress } from "../utils/env"
 import { stakeAbi } from '../assets/abis/stake'
 
-type UseContractOptions = {
-  chainId?: number
+const stakeContractConfig = {
+  abi: stakeAbi,
+  address: StakeContractAddress,
+} as const
+
+type QueryOptions = {
+  enabled?: boolean
+  refetchInterval?: number
 }
 
-export function useContract<TAbi extends Abi>(
-  addressOrAddressMap?: Address | { [chainId: number]: Address },
-  abi?: TAbi,
-  options?: UseContractOptions,
+type StakeReadFunctionName = Extract<
+  (typeof stakeAbi)[number],
+  { type: 'function'; stateMutability: 'view' | 'pure' }
+>['name']
+
+/** 读取合约 */
+export function useReadStakeContract<T extends StakeReadFunctionName>(
+  functionName: T,
+  args?: readonly unknown[],
+  queryOptions?: QueryOptions,
 ) {
-  const currentChainId = useChainId()
-  const chainId = options?.chainId || currentChainId
-  const { data: walletClient } = useWalletClient()
-
-  return useMemo(() => {
-    if (!addressOrAddressMap || !abi || !chainId) return null
-    let address: Address | undefined
-    if (typeof addressOrAddressMap === 'string') address = addressOrAddressMap
-    else address = addressOrAddressMap[chainId]
-    if (!address) return null
-    try {
-      return getContract({
-        abi,
-        address,
-        chainId,
-        signer: walletClient ?? undefined,
-      })
-    } catch (error) {
-      console.error('Failed to get contract', error)
-      return null
-    }
-  }, [addressOrAddressMap, abi, chainId, walletClient])
+  return useReadContract({
+    ...stakeContractConfig,
+    functionName,
+    args: args as any,
+    query: queryOptions,
+  } as any) as ReturnType<typeof useReadContract<typeof stakeAbi, T, any>>
 }
 
-export const useStakeContract = () => {
-  return useContract(StakeContractAddress, stakeAbi as Abi)
+/**
+ * 合约写入 hook，将所有写方法收敛到 write 对象，统一对外暴露写状态
+ */
+export function useWriteStakeContract() {
+  const { writeContractAsync, ...rest } = useWriteContract()
+
+  const depositETH = useCallback(
+    (value: bigint) =>
+      writeContractAsync({
+        ...stakeContractConfig,
+        functionName: 'depositETH',
+        args: [],
+        value,
+      }),
+    [writeContractAsync],
+  )
+
+  const claim = useCallback(
+    (pid: number) =>
+      writeContractAsync({
+        ...stakeContractConfig,
+        functionName: 'claim',
+        args: [BigInt(pid)],
+      }),
+    [writeContractAsync],
+  )
+
+  const unstake = useCallback(
+    (pid: number, amount: bigint) =>
+      writeContractAsync({
+        ...stakeContractConfig,
+        functionName: 'unstake',
+        args: [BigInt(pid), amount],
+      }),
+    [writeContractAsync],
+  )
+
+  const withdraw = useCallback(
+    (pid: number) =>
+      writeContractAsync({
+        ...stakeContractConfig,
+        functionName: 'withdraw',
+        args: [BigInt(pid)],
+      }),
+    [writeContractAsync],
+  )
+
+  const writeStakeContract = useMemo(() => ({ depositETH, claim, unstake, withdraw }), [depositETH, claim, unstake, withdraw])
+
+  return { writeStakeContract, ...rest }
 }

@@ -1,6 +1,6 @@
 'use client'
 import { motion } from 'framer-motion';
-import { useStakeContract } from "../../hooks/useContract";
+import { useWriteStakeContract } from "../../hooks/useContract";
 import useRewards from "../../hooks/useRewards";
 import { useCallback, useState } from "react";
 import { Pid } from "../../utils";
@@ -16,7 +16,7 @@ import { Input } from '../../components/ui/Input';
 import { Card } from '../../components/ui/Card';
 
 const Home = () => {
-  const stakeContract = useStakeContract();
+  const { writeStakeContract } = useWriteStakeContract();
   const { address, isConnected } = useAccount();
   const { rewardsData, poolData, canClaim, refresh } = useRewards();
   const [amount, setAmount] = useState('');
@@ -33,7 +33,7 @@ const Home = () => {
   });
 
   const handleStake = async () => {
-    if (!stakeContract || !data) return;
+    if (!data) return;
     if (!amount || parseFloat(amount) <= 0) {
       toast.error('Please enter a valid amount');
       return;
@@ -46,7 +46,7 @@ const Home = () => {
 
     try {
       setLoading(true);
-      const tx = await stakeContract.write.depositETH([], { value: parseUnits(amount, 18) });
+      const tx = await writeStakeContract.depositETH(parseUnits(amount, 18));
       const res = await waitForTransactionReceipt(data, { hash: tx });
       console.log({ res })
       if (res.status === 'success') {
@@ -65,11 +65,11 @@ const Home = () => {
   };
 
   const handleClaim = async () => {
-    if (!stakeContract || !data) return;
+    if (!data) return;
     
     try {
       setClaimLoading(true);
-      const tx = await stakeContract.write.claim([Pid]);
+      const tx = await writeStakeContract.claim(Pid);
       const res = await waitForTransactionReceipt(data, { hash: tx });
       
       if (res.status === 'success') {
