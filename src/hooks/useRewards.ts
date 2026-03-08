@@ -39,7 +39,7 @@ const useRewards = () => {
 
     try {
       const pool = await retryWithDelay(() => 
-        stakeContract.read.pool([Pid]) as Promise<PoolData>
+        stakeContract.pool(Pid) as Promise<PoolData>
       );
 
       console.log('poolInfo:::', pool);
@@ -64,7 +64,7 @@ const useRewards = () => {
 
     try {
       const address = await retryWithDelay(() => 
-        stakeContract.read.MetaNode() as Promise<string>
+        stakeContract.MetaNode() as Promise<string>
       );
       setMetaNodeAddress(address as string);
     } catch (error) {
@@ -80,10 +80,10 @@ const useRewards = () => {
       
       // 获取用户数据
       const userData = await retryWithDelay(() => 
-        stakeContract.read.user([Pid, address]) as Promise<UserData>
+        stakeContract.user(Pid, address) as Promise<UserData>
       );
       const stakedAmount = await retryWithDelay(() => 
-        stakeContract.read.stakingBalance([Pid, address]) as Promise<bigint>
+        stakeContract.stakingBalance(Pid, address) as Promise<bigint>
       );
 
       console.log('User data:', userData);

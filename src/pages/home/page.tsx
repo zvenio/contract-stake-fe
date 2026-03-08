@@ -8,7 +8,6 @@ import { useAccount, useWalletClient, useBalance } from "wagmi";
 import { parseUnits } from "viem";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { toast } from "react-toastify";
-import { waitForTransactionReceipt } from "viem/actions";
 import { FiArrowDown, FiInfo, FiZap, FiTrendingUp, FiGift } from 'react-icons/fi';
 import { cn } from '../../utils/cn';
 import { Button } from '../../components/ui/Button';
@@ -46,10 +45,10 @@ const Home = () => {
 
     try {
       setLoading(true);
-      const tx = await stakeContract.write.depositETH([], { value: parseUnits(amount, 18) });
-      const res = await waitForTransactionReceipt(data, { hash: tx });
+      const tx = await stakeContract.depositETH({ value: parseUnits(amount, 18) });
+      const res = await tx.wait();
       console.log({ res })
-      if (res.status === 'success') {
+      if (res.status === 1) {
         toast.success('Stake successful!');
         setAmount('');
         setLoading(false);
@@ -69,10 +68,10 @@ const Home = () => {
     
     try {
       setClaimLoading(true);
-      const tx = await stakeContract.write.claim([Pid]);
-      const res = await waitForTransactionReceipt(data, { hash: tx });
+      const tx = await stakeContract.claim(Pid);
+      const res = await tx.wait();
       
-      if (res.status === 'success') {
+      if (res.status === 1) {
         toast.success('Claim successful!');
         setClaimLoading(false);
         refresh(); // 刷新奖励数据

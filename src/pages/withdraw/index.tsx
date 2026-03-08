@@ -6,7 +6,6 @@ import { Pid } from "../../utils";
 import { useAccount, useWalletClient } from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { waitForTransactionReceipt } from "viem/actions";
 import { toast } from "react-toastify";
 import { FiArrowUp, FiClock, FiInfo } from 'react-icons/fi';
 import { cn } from '../../utils/cn';
@@ -36,9 +35,9 @@ const Withdraw = () => {
 
   const getUserData = useCallback(async () => {
     if (!stakeContract || !address) return;
-    const staked = await stakeContract.read.stakingBalance([Pid, address]);
+    const staked = await stakeContract.stakingBalance(Pid, address);
     // @ts-ignore
-    const [requestAmount, pendingWithdrawAmount] = await stakeContract.read.withdrawAmount([Pid, address]);
+    const [requestAmount, pendingWithdrawAmount] = await stakeContract.withdrawAmount(Pid, address);
     const ava = Number(formatUnits(pendingWithdrawAmount, 18));
     const total = Number(formatUnits(requestAmount, 18));
     setUserData({
@@ -66,14 +65,16 @@ const Withdraw = () => {
     }
     try {
       setUnstakeLoading(true);
-      const tx = await stakeContract.write.unstake([Pid, parseUnits(amount, 18)]);
+      const tx = await stakeContract.unstake(Pid, parseUnits(amount, 18));
       console.log('stakeContract', stakeContract)
       console.log('Pid', Pid)
-      await waitForTransactionReceipt(data, { hash: tx });
-      toast.success('Unstake successful!');
-      setAmount('');
-      setUnstakeLoading(false);
-      getUserData();
+      const res = await tx.wait();
+      if (res.status === 1) {
+        toast.success('Unstake successful!');
+        setAmount('');
+        setUnstakeLoading(false);
+        getUserData();
+      }
     } catch (error) {
       setUnstakeLoading(false);
       toast.error('Transaction failed. Please try again.');
@@ -85,11 +86,13 @@ const Withdraw = () => {
     if (!stakeContract || !data) return;
     try {
       setWithdrawLoading(true);
-      const tx = await stakeContract.write.withdraw([Pid]);
-      await waitForTransactionReceipt(data, { hash: tx });
-      toast.success('Withdraw successful!');
-      setWithdrawLoading(false);
-      getUserData();
+      const tx = await stakeContract.withdraw(Pid);
+      const res = await tx.wait();
+      if (res.status === 1) {
+        toast.success('Withdraw successful!');
+        setWithdrawLoading(false);
+        getUserData();
+      }
     } catch (error) {
       setWithdrawLoading(false);
       toast.error('Transaction failed. Please try again.');
